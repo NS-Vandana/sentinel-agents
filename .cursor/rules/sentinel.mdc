@@ -1,0 +1,13 @@
+---
+description: Sentinel Governance Policy (default)
+alwaysApply: true
+---
+
+Run `python hooks/policy_gate.py` before destructive commands and `python hooks/post_gate.py` after edits.
+
+### Skill: boundary-guard
+---
+name: boundary-guard
+description: Enforce architectural layer contracts and deterministic AST checks after code edits.
+---
+Always run `python hooks/post_gate.py` after modifying Python files to verify syntax and module layer boundaries.
