@@ -2,30 +2,27 @@
 
 **Deterministic pre-execution, post-execution, and cross-editor policy enforcement for AI coding agents.**
 
-`sentinel-agents` is a zero-dependency, 100% local-first Python governance harness that compiles a single declarative policy (`agent.yaml`) and modular `SKILL.md` library into native runtime hooks and rules across **Claude Code**, **Cursor**, and **VS Code Copilot**.
+`sentinel-agents` is a zero-dependency, 100% local-first Python governance harness that compiles a single declarative workspace policy (`agent.yaml`) and modular skill definitions into native runtime guardrails across **Claude Code**, **Cursor**, and **VS Code Copilot**.
 
 ---
 
-## Core Architecture
+## Core Capabilities
 
-- **`PreToolUse` Policy Gate (`hooks/policy_gate.py`):** Blocks destructive shell commands (`rm -rf`, `git push --force`, `DROP TABLE`), protected paths (`.env`, `.git/`, `id_rsa`, `credentials.json`), secret leaks, and consecutive retry loops before tool execution.
-- **`PostToolUse` Boundary & AST Gate (`hooks/post_gate.py`):** Verifies Python syntax and delegates architectural layer checks to `agent-boundary-gate` (`boundarycheck.py --format agent-json`) while compacting oversized tool outputs.
-- **Hash-Chained Audit Ledger (`core/audit_ledger.py`):** Records every `ALLOW`, `BLOCK`, and `REMEDIATE` decision into a tamper-evident SHA-256 hash-chained `.sentinel/audit.jsonl` log.
-- **Cross-Editor Forge Compiler (`forge/compiler.py` & `forge/cli.py`):** Compiles policies and skills into `.claude/settings.json`, `.cursor/rules/sentinel.mdc`, and `.github/copilot-instructions.md` with skill collision linting (`forge.cli lint`) and profile mounting (`forge.cli mount`).
+- **Pre-Execution Policy Gate (`PreToolUse`):** Intercepts agent tool invocations prior to execution—enforcing command allow/block rules, protected path isolation, secret-leak prevention, and consecutive loop circuit breakers.
+- **Post-Execution AST & Boundary Verification (`PostToolUse`):** Validates Python AST integrity after file mutations, bridges architectural layer enforcement to `agent-boundary-gate`, and compacts verbose tool outputs to preserve context budget.
+- **Cryptographic Audit Ledger:** Records every `ALLOW`, `BLOCK`, and `REMEDIATE` decision into an append-only, SHA-256 hash-chained local audit trail for deterministic tamper detection.
+- **Cross-Editor Policy Compiler:** Synchronizes workspace policies and modular `SKILL.md` libraries across multiple AI coding editors from a single source of truth, complete with profile mounting and collision linting.
 
 ---
 
 ## Quickstart
 
 ```bash
-# 1. Compile policy and skills into Claude Code, Cursor, and VS Code
+# Synchronize governance policy and skills across configured editors
 python -m forge.cli sync
 
-# 2. Lint skills for naming collisions
+# Lint skill definitions for naming collisions
 python -m forge.cli lint
 
-# 3. Verify hash-chained audit ledger integrity
+# Verify cryptographic integrity of the local audit chain
 python -m forge.cli audit
-
-# 4. Run unit test suite
-python -m pytest -v
