@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 from core.audit_ledger import AuditLedger
+from hooks.plugins.sanitizer import sanitize_tool_output
 
 
 def compact_output(text: str, max_chars: int = 2000) -> str:
@@ -26,7 +27,10 @@ def run_post_tool(
     ledger = AuditLedger(ledger_path)
     tool_name = str(payload.get("tool_name", "Edit"))
     raw_out = str(payload.get("tool_output", ""))
-    compacted = compact_output(raw_out, max_chars=max_log_chars)
+    clean_out, san_stats = sanitize_tool_output(raw_out)
+    if san_stats["modified"]:
+        ledger.append("PostToolUse", tool_name, "SANITIZE", "Indirect prompt-injection tokens neutralized", san_stats)
+    compacted = compact_output(clean_out, max_chars=max_log_chars)
 
     root = Path(repo_root).resolve()
     script_path = (root / boundary_script).resolve() if boundary_script else None

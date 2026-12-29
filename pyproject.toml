@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinel-agents"
+version = "2.0.0"
+description = "Zero-dependency local-first AI agent governance harness, MCP middleware proxy, and cross-editor policy compiler."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Vandana N.S" }]
+keywords = ["ai-governance", "mcp", "guardrails", "agentic-ai", "devsecops", "ast"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "build>=1.2"]
+
+[project.scripts]
+sentinel-forge = "forge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["core*", "forge*", "hooks*", "mcp_proxy*"]

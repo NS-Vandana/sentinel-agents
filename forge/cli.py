@@ -4,6 +4,7 @@ import sys
 from typing import Dict
 from core.audit_ledger import AuditLedger
 from forge.compiler import compile_targets, discover_skills
+from mcp_proxy.server import run_stdio_proxy
 
 
 def lint_skills(skills_dir: str = "skills") -> int:
@@ -29,6 +30,9 @@ def main() -> None:
     sub.add_parser("audit", help="Verify SHA-256 hash-chained audit ledger integrity")
     sub.add_parser("lint", help="Check skills directory for naming collisions")
 
+    proxy_p = sub.add_parser("mcp-proxy", help="Wrap any stdio MCP server with live Sentinel pre/post gates")
+    proxy_p.add_argument("downstream", nargs=argparse.REMAINDER, help="Downstream MCP server command (after --)")
+
     args = parser.parse_args()
     if args.cmd == "sync":
         out = compile_targets(".", profile="default")
@@ -43,6 +47,11 @@ def main() -> None:
         sys.exit(0 if ok else 1)
     elif args.cmd == "lint":
         sys.exit(lint_skills("skills"))
+    elif args.cmd == "mcp-proxy":
+        cmd = [c for c in args.downstream if c != "--"]
+        if not cmd:
+            parser.error("Provide a downstream MCP server command after '--', e.g. sentinel-forge mcp-proxy -- python server.py")
+        sys.exit(run_stdio_proxy(cmd))
 
 
 if __name__ == "__main__":

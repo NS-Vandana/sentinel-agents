@@ -1,18 +1,17 @@
-@'
-version: "1.0.0"
+version: "2.0.0"
 project: "sentinel-agents"
 mode: "strict"
 
 policy:
   max_consecutive_identical_calls: 3
+  max_session_calls: 200
+  max_session_tokens: 250000
   blocked_commands:
     - "rm -rf"
     - "del /f /s /q"
     - "format "
     - "git push --force"
     - "git push -f"
-    - "DROP TABLE"
-    - "TRUNCATE TABLE"
   protected_paths:
     - ".env"
     - ".git/"
@@ -33,4 +32,3 @@ targets:
   claude_code: ".claude/settings.json"
   cursor: ".cursor/rules/sentinel.mdc"
   vscode: ".github/copilot-instructions.md"
-'@ | Set-Content -Encoding utf8 agent.yaml

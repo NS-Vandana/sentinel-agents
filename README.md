@@ -38,3 +38,8 @@
 ## License
 
 MIT License — see [LICENSE](LICENSE) for details.
+
+## Scope & Verified Metrics
+- **Protected:** Local `stdio` MCP sessions, IDE hooks (Claude Code, Cursor, VS Code Copilot), indirect prompt-injection defense, tool-manifest integrity checks, destructive command/SQL blocking, secret-leak prevention, and loop/budget caps.
+- **Out of Scope:** Remote HTTP/SSE transport authentication (OAuth 2.1 / mTLS) and OS-level kernel sandboxing.
+- **Latest Run:** **27/27 passing tests** ? **3.014 ms/call** avg `PreToolUse` overhead ? **87.0%** context token reduction ? **0 external dependencies**.

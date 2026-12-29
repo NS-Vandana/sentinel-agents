@@ -5,10 +5,15 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 from core.audit_ledger import AuditLedger
+from hooks.plugins.ambiguity_gate import check_ambiguity
+from hooks.plugins.cost_breaker import check_budget
+from hooks.plugins.sql_shield import check_sql_safety
 
 DEFAULT_POLICY: Dict[str, Any] = {
     "max_consecutive_identical_calls": 3,
-    "blocked_commands": ["rm -rf", "del /f /s /q", "format ", "git push --force", "git push -f", "DROP TABLE", "TRUNCATE TABLE"],
+    "max_session_calls": 200,
+    "max_session_tokens": 250_000,
+    "blocked_commands": ["rm -rf", "del /f /s /q", "format ", "git push --force", "git push -f"],
     "protected_paths": [".env", ".git/", "id_rsa", "credentials.json"],
     "secret_patterns": [r"sk-[A-Za-z0-9]{20,}", r"ghp_[A-Za-z0-9]{30,}", r"AKIA[0-9A-Z]{16}", r"AIza[0-9A-Za-z\-_]{35}"],
 }
@@ -24,9 +29,10 @@ def load_policy(yaml_path: str = "agent.yaml") -> Dict[str, Any]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        if line.startswith("max_consecutive_identical_calls:"):
-            policy["max_consecutive_identical_calls"] = int(line.split(":", 1)[1].strip())
-        elif line in ("blocked_commands:", "protected_paths:", "secret_patterns:"):
+        for int_key in ("max_consecutive_identical_calls", "max_session_calls", "max_session_tokens"):
+            if line.startswith(f"{int_key}:"):
+                policy[int_key] = int(line.split(":", 1)[1].strip())
+        if line in ("blocked_commands:", "protected_paths:", "secret_patterns:"):
             section = line[:-1]
             policy[section] = []
         elif line.endswith(":") and not line.startswith("-"):
@@ -34,6 +40,8 @@ def load_policy(yaml_path: str = "agent.yaml") -> Dict[str, Any]:
         elif line.startswith("- ") and section in policy:
             policy[section].append(line[2:].strip().strip('"').strip("'"))
     return policy
+
+
 def _check_loop(call_sig: str, max_repeats: int, state_path: Path) -> bool:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     history: List[str] = json.loads(state_path.read_text(encoding="utf-8-sig")) if state_path.exists() else []
@@ -48,6 +56,7 @@ def evaluate_pre_tool(
     yaml_path: str = "agent.yaml",
     ledger_path: str = ".sentinel/audit.jsonl",
     state_path: str = ".sentinel/loop_state.json",
+    budget_path: str = ".sentinel/budget_state.json",
 ) -> Dict[str, Any]:
     policy = load_policy(yaml_path)
     ledger = AuditLedger(ledger_path)
@@ -73,13 +82,22 @@ def evaluate_pre_tool(
             ledger.append("PreToolUse", tool_name, "BLOCK", reason)
             return {"decision": "BLOCK", "reason": reason}
 
+    for plugin_reason in (
+        check_sql_safety(serialized),
+        check_ambiguity(tool_name, serialized),
+        check_budget(serialized, Path(budget_path), policy["max_session_calls"], policy["max_session_tokens"]),
+    ):
+        if plugin_reason:
+            ledger.append("PreToolUse", tool_name, "BLOCK", plugin_reason)
+            return {"decision": "BLOCK", "reason": plugin_reason}
+
     sig = hashlib.sha256(f"{tool_name}:{serialized}".encode("utf-8")).hexdigest()
     if _check_loop(sig, policy["max_consecutive_identical_calls"], Path(state_path)):
         reason = f"Circuit breaker tripped: identical '{tool_name}' call repeated {policy['max_consecutive_identical_calls']} times"
         ledger.append("PreToolUse", tool_name, "BLOCK", reason)
         return {"decision": "BLOCK", "reason": reason}
 
-    ledger.append("PreToolUse", tool_name, "ALLOW", "Passed deterministic pre-tool policy checks")
+    ledger.append("PreToolUse", tool_name, "ALLOW", "Passed deterministic pre-tool policy & plugin checks")
     return {"decision": "ALLOW", "reason": "OK"}
 
 
